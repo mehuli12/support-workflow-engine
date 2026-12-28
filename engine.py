@@ -23,3 +23,10 @@ def parse_intent(answer, intent_names):
     if answer in intent_names:
         return answer
     return None
+
+
+def route(workflow):
+    # The workflow file is the only place that decides who handles a ticket
+    if workflow["self_service"]:
+        return workflow["team"], "self_service"
+    return workflow["team"], "agent"
