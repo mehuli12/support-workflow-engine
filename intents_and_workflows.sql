@@ -11,13 +11,13 @@ INSERT INTO intents (intent_id, intent_name, description, target_resolution_hour
 (8, 'cancel_subscription', 'Customer wants to cancel a subscription',        24),
 (9, 'general_enquiry',     'Anything that does not fit another intent',      24);
 
-INSERT INTO workflows (workflow_id, intent_id, workflow_name, config_file, is_self_service) VALUES
-(1, 1, 'Order Status Check',      'workflows/order_status.yaml',        TRUE),
-(2, 2, 'Delivery Delay Handler',  'workflows/delivery_delay.yaml',      TRUE),
-(3, 3, 'Refund Request',          'workflows/refund_request.yaml',      FALSE),
-(4, 4, 'Billing Dispute',         'workflows/billing_dispute.yaml',     FALSE),
-(5, 5, 'Password Reset',          'workflows/password_reset.json',      TRUE),
-(6, 6, 'Account Access Recovery', 'workflows/account_access.json',      FALSE),
-(7, 7, 'Product Defect Claim',    'workflows/product_defect.json',      FALSE),
-(8, 8, 'Cancel Subscription',     'workflows/cancel_subscription.json', TRUE),
-(9, 9, 'General Enquiry',         'workflows/general_enquiry.json',     FALSE);
+INSERT INTO workflows (workflow_id, intent_id, workflow_name, config_file) VALUES
+(1, 1, 'Order Status Check',      'workflows/order_status.yaml'),
+(2, 2, 'Delivery Delay Handler',  'workflows/delivery_delay.yaml'),
+(3, 3, 'Refund Request',          'workflows/refund_request.yaml'),
+(4, 4, 'Billing Dispute',         'workflows/billing_dispute.yaml'),
+(5, 5, 'Password Reset',          'workflows/password_reset.json'),
+(6, 6, 'Account Access Recovery', 'workflows/account_access.json'),
+(7, 7, 'Product Defect Claim',    'workflows/product_defect.json'),
+(8, 8, 'Cancel Subscription',     'workflows/cancel_subscription.json'),
+(9, 9, 'General Enquiry',         'workflows/general_enquiry.json');

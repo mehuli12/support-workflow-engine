@@ -34,11 +34,12 @@ WHERE status = 'resolved'
 GROUP BY intent_name
 ORDER BY on_time_percent;
 
--- 6. How many tickets could be resolved by self-service? (1 = self-service, 0 = needs an agent)
-SELECT is_self_service, COUNT(*) AS tickets
+-- 6. How were routed tickets handled: self-service or by an agent?
+--    (Recorded on each ticket when the engine routes it.)
+SELECT route_type, COUNT(*) AS tickets
 FROM tickets
-JOIN workflows USING (intent_id)
-GROUP BY is_self_service;
+WHERE route_type IS NOT NULL
+GROUP BY route_type;
 
 -- 7. How many tickets are still waiting to be classified?
 SELECT COUNT(*) AS unclassified_tickets

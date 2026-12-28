@@ -1,4 +1,4 @@
-CREATE DATABASE support_engine;
+CREATE DATABASE IF NOT EXISTS support_engine;
 USE support_engine;
 
 CREATE TABLE customers (
@@ -24,6 +24,8 @@ CREATE TABLE tickets (
     created_at DATETIME NOT NULL,
     resolution_due_at DATETIME,
     resolved_at DATETIME,
+    assigned_team VARCHAR(50) NULL,
+    route_type ENUM('self_service', 'agent') NULL,
     customer_id INT NOT NULL,
     intent_id INT,
     FOREIGN KEY (customer_id) REFERENCES customers (customer_id),
@@ -42,7 +44,16 @@ CREATE TABLE workflows (
     workflow_id INT AUTO_INCREMENT PRIMARY KEY,
     workflow_name VARCHAR(100) NOT NULL,
     config_file VARCHAR(100) NOT NULL,
-    is_self_service BOOLEAN NOT NULL DEFAULT TRUE,
     intent_id INT NOT NULL UNIQUE,
     FOREIGN KEY (intent_id) REFERENCES intents (intent_id)
+);
+
+CREATE TABLE drafts (
+    draft_id INT AUTO_INCREMENT PRIMARY KEY,
+    ticket_id INT NOT NULL UNIQUE,
+    draft_text TEXT NOT NULL,
+    status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+    created_at DATETIME NOT NULL,
+    reviewed_at DATETIME NULL,
+    FOREIGN KEY (ticket_id) REFERENCES tickets (ticket_id)
 );
