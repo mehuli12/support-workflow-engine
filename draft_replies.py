@@ -7,6 +7,7 @@ from getpass import getpass
 import anthropic
 import mysql.connector
 import yaml
+from mysql.connector import errorcode
 
 from engine import (
     ask_claude,
@@ -79,9 +80,11 @@ for ticket_id, customer_name, subject, config_file in tickets:
                VALUES (%s, %s, %s, %s, %s)""",
             (ticket_id, draft, grounding_issues, escalation_flag, now),
         )
-    except mysql.connector.IntegrityError:
-        # Another run saved a draft for this ticket first. Its draft stands, ours is dropped.
+    except mysql.connector.IntegrityError as error:
         connection.rollback()
+        if error.errno != errorcode.ER_DUP_ENTRY:
+            raise  # a different integrity problem, such as a missing ticket, so don't hide it
+        # Another run saved a draft for this ticket first. Its draft stands, ours is dropped.
         print(f"Ticket {ticket_id}: already has a draft, skipped")
         continue
 

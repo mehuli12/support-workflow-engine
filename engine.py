@@ -22,7 +22,9 @@ def route(workflow):
 
 
 def safe_text(customer_text):
-    # Stop a customer closing our <customer_message> tags early
+    # Stop a customer closing our <customer_message> tags early.
+    # This lowers the risk of prompt injection but doesn't remove it,
+    # which is one reason a person reviews every draft.
     return customer_text.replace("<", "(").replace(">", ")")
 
 
