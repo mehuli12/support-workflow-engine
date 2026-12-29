@@ -7,9 +7,8 @@ from getpass import getpass
 import anthropic
 import mysql.connector
 
-from engine import deadline_for, parse_intent, reply_text
+from engine import ask_claude, classification_prompt, deadline_for, parse_intent
 
-MODEL = "claude-haiku-5-5"
 HOW_MANY = 5  # 5 for a test run, 400 for everything
 
 connection = mysql.connector.connect(
@@ -34,21 +33,11 @@ tickets = cursor.fetchall()
 client = anthropic.Anthropic()  # uses ANTHROPIC_API_KEY
 
 for ticket_id, subject, created_at in tickets:
-    prompt = f"""Classify this customer support ticket into one of these intents:
+    answer = ask_claude(client, classification_prompt(intent_list, subject), max_tokens=20)
+    if answer is None:
+        continue  # the API call failed, so try this ticket again next run
 
-{intent_list}
-Ticket: "{subject}"
-
-Reply with the intent name only."""
-
-    response = client.messages.create(
-        model=MODEL,
-        max_tokens=20,
-        thinking={"type": "disabled"},  # a one-word answer doesn't need thinking
-        messages=[{"role": "user", "content": prompt}],
-    )
-    intent_name = parse_intent(reply_text(response), intents)
-
+    intent_name = parse_intent(answer, intents)
     if intent_name is None:
         print(f"Ticket {ticket_id}: unexpected answer, skipped")
         continue

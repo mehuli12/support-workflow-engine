@@ -35,7 +35,8 @@ CREATE TABLE tickets (
 CREATE TABLE ticket_events (
     event_id INT AUTO_INCREMENT PRIMARY KEY,
     ticket_id INT NOT NULL,
-    event_type ENUM('created', 'classified', 'routed', 'resolved', 'escalated') NOT NULL,
+    event_type ENUM('created', 'classified', 'routed', 'reply_approved',
+                    'reply_rejected', 'resolved', 'escalated') NOT NULL,
     occurred_at DATETIME NOT NULL,
     FOREIGN KEY (ticket_id) REFERENCES tickets (ticket_id)
 );
@@ -52,6 +53,9 @@ CREATE TABLE drafts (
     draft_id INT AUTO_INCREMENT PRIMARY KEY,
     ticket_id INT NOT NULL UNIQUE,
     draft_text TEXT NOT NULL,
+    final_text TEXT NULL,
+    grounding_issues VARCHAR(255) NULL,
+    escalation_flag VARCHAR(255) NULL,
     status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
     created_at DATETIME NOT NULL,
     reviewed_at DATETIME NULL,

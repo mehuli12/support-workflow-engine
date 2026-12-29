@@ -6,7 +6,7 @@ from getpass import getpass
 import anthropic
 import mysql.connector
 
-MODEL = "claude-haiku-5-5"
+from engine import ask_claude, classification_prompt, parse_intent
 
 # (what the customer wrote, the intent a support lead would pick)
 TEST_TICKETS = [
@@ -64,23 +64,13 @@ client = anthropic.Anthropic()
 correct = 0
 
 for message, expected in TEST_TICKETS:
-    # Same prompt as classify_tickets.py, so we test what we actually run
-    prompt = f"""Classify this customer support ticket into one of these intents:
+    # Same prompt and checks as classify_tickets.py, so we test what we actually run
+    answer = ask_claude(client, classification_prompt(intent_list, message), max_tokens=20)
+    got = None
+    if answer is not None:
+        got = parse_intent(answer, intent_names)
 
-{intent_list}
-Ticket: "{message}"
-
-Reply with the intent name only."""
-
-    response = client.messages.create(
-        model=MODEL,
-        max_tokens=20,
-        thinking={"type": "disabled"},
-        messages=[{"role": "user", "content": prompt}],
-    )
-    answer = response.content[0].text.strip()
-
-    if answer == expected:
+    if got == expected:
         correct += 1
     else:
         print(f'Wrong: "{message}"')

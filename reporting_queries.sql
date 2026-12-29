@@ -34,8 +34,8 @@ WHERE status = 'resolved'
 GROUP BY intent_name
 ORDER BY on_time_percent;
 
--- 6. How were routed tickets handled: self-service or by an agent?
---    (Recorded on each ticket when the engine routes it.)
+-- 6. Which route did routed tickets take: self-service or agent?
+--    This is the routing decision, not proof that a ticket was resolved.
 SELECT route_type, COUNT(*) AS tickets
 FROM tickets
 WHERE route_type IS NOT NULL
@@ -45,3 +45,16 @@ GROUP BY route_type;
 SELECT COUNT(*) AS unclassified_tickets
 FROM tickets
 WHERE intent_id IS NULL;
+
+-- 8. What happened to the drafts a person has reviewed?
+--    used_as_written is 1 when the approved reply is exactly what the AI wrote, 0 when it was edited.
+SELECT status, final_text = draft_text AS used_as_written, COUNT(*) AS drafts
+FROM drafts
+WHERE status <> 'pending'
+GROUP BY status, used_as_written;
+
+-- 9. How often did the safety checks flag a draft?
+SELECT COUNT(*) AS drafts,
+       SUM(grounding_issues IS NOT NULL) AS grounding_flags,
+       SUM(escalation_flag IS NOT NULL) AS escalation_flags
+FROM drafts;

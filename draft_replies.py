@@ -1,4 +1,4 @@
-# Draft replies for open tickets and route each one to its team.
+# Draft replies for open tickets, run the safety checks and route each ticket to its team.
 # Drafts are saved as "pending": nothing goes to a customer until a person approves it.
 
 from datetime import datetime
@@ -8,9 +8,15 @@ import anthropic
 import mysql.connector
 import yaml
 
-from engine import reply_text, route
+from engine import (
+    ask_claude,
+    draft_prompt,
+    escalation_prompt,
+    parse_escalation,
+    route,
+    unsupported_numbers,
+)
 
-MODEL = "claude-haiku-5-5"
 HOW_MANY = 3
 
 connection = mysql.connector.connect(
@@ -45,35 +51,40 @@ for ticket_id, customer_name, subject, config_file in tickets:
         article = file.read()
 
     first_name = customer_name.split()[0]
-    prompt = f"""You are a customer support agent. Write a short, friendly reply to this customer, in plain text.
-Use only the information in the help article below. If it doesn't answer their question,
-say that a member of the team will follow up.
-
-Customer name: {first_name}
-Customer message: "{subject}"
-
-Help article:
-{article}"""
-
-    response = client.messages.create(
-        model=MODEL,
-        max_tokens=300,
-        thinking={"type": "disabled"},
-        messages=[{"role": "user", "content": prompt}],
-    )
-    draft = reply_text(response)
+    draft = ask_claude(client, draft_prompt(first_name, subject, article), max_tokens=300)
     if not draft:
-        print(f"Ticket {ticket_id}: no reply text came back, skipped")
+        print(f"Ticket {ticket_id}: no draft came back, ticket left for the next run")
         continue
+
+    # Safety check 1: does the reply use any number that isn't in the article?
+    numbers = unsupported_numbers(draft, article, subject)
+    grounding_issues = None
+    if numbers:
+        grounding_issues = "Numbers not in the help article: " + ", ".join(numbers)
+
+    # Safety check 2: does one of the workflow's escalation rules apply?
+    # Claude only flags it here. A person decides in review_drafts.py.
+    answer = ask_claude(client, escalation_prompt(workflow["escalate_when"], subject), max_tokens=5)
+    if answer is None:
+        escalation_flag = "Escalation check failed, please check by hand"
+    else:
+        escalation_flag = parse_escalation(answer, workflow["escalate_when"])
 
     team, route_type = route(workflow)
     now = datetime.now()
 
-    # Save the draft, route the ticket and record the event together
-    cursor.execute(
-        "INSERT INTO drafts (ticket_id, draft_text, created_at) VALUES (%s, %s, %s)",
-        (ticket_id, draft, now),
-    )
+    try:
+        cursor.execute(
+            """INSERT INTO drafts (ticket_id, draft_text, grounding_issues, escalation_flag, created_at)
+               VALUES (%s, %s, %s, %s, %s)""",
+            (ticket_id, draft, grounding_issues, escalation_flag, now),
+        )
+    except mysql.connector.IntegrityError:
+        # Another run saved a draft for this ticket first. Its draft stands, ours is dropped.
+        connection.rollback()
+        print(f"Ticket {ticket_id}: already has a draft, skipped")
+        continue
+
     cursor.execute(
         """UPDATE tickets SET assigned_team = %s, route_type = %s, status = 'in_progress'
            WHERE ticket_id = %s""",
@@ -83,10 +94,14 @@ Help article:
         "INSERT INTO ticket_events (ticket_id, event_type, occurred_at) VALUES (%s, 'routed', %s)",
         (ticket_id, now),
     )
-    connection.commit()
+    connection.commit()  # the draft, the routing and the event are saved together
 
     print(f"Ticket {ticket_id}: {subject}")
     print(f"Routed to {team} ({route_type}), draft saved for review")
+    if grounding_issues:
+        print(f"Warning: {grounding_issues}")
+    if escalation_flag:
+        print(f"Escalation flag: {escalation_flag}")
     print()
     print(draft)
     print("-" * 60)
